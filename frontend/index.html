@@ -1,0 +1,806 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Code Review & Rewrite Agent</title>
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🤖</text></svg>">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        slate: {
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Google Fonts & FontAwesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Highlight.js (GitHub Dark theme) -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.8.0/highlight.min.js"></script>
+    
+    <!-- Marked.js (Markdown parsing) -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    
+    <!-- diff2html & jsdiff -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/diff2html/bundles/css/diff2html.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/diff2html/bundles/js/diff2html-ui.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jsdiff/5.1.0/diff.min.js"></script>
+    
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Custom Style -->
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="h-full flex flex-col overflow-hidden">
+
+    <!-- Header Navigation -->
+    <header class="glass-panel border-b border-slate-800/80 px-6 py-4 flex items-center justify-between z-10">
+        <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                <i class="fas fa-brain text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-white via-slate-200 to-slate-400 bg-clip-text text-transparent">
+                    Reviewer & Rewrite Agent
+                </h1>
+                <span class="text-xs text-indigo-400 font-medium">Production Boilerplate Shell</span>
+            </div>
+        </div>
+
+        <!-- Global Settings Panel -->
+        <div class="flex items-center gap-4">
+            <!-- Model Provider Select -->
+            <div class="flex items-center gap-2">
+                <label for="provider-select" class="text-xs text-slate-400 font-medium">LLM Provider:</label>
+                <select id="provider-select" class="bg-slate-900 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <option value="gemini">Gemini API (Default)</option>
+                    <option value="groq">Groq API (Fast Llama)</option>
+                </select>
+            </div>
+            
+            <!-- Review Mode Select -->
+            <div class="flex items-center gap-2">
+                <label for="review-mode-select" class="text-xs text-slate-400 font-medium">Audit Mode:</label>
+                <select id="review-mode-select" class="bg-slate-900 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <option value="single">Quick Review</option>
+                    <option value="multi_agent">Deep Audit (Multi-Agent)</option>
+                </select>
+            </div>
+            
+            <!-- Language Select -->
+            <div class="flex items-center gap-2">
+                <label for="lang-select" class="text-xs text-slate-400 font-medium">Language:</label>
+                <select id="lang-select" class="bg-slate-900 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <option value="python">Python</option>
+                    <option value="javascript">JavaScript</option>
+                    <option value="typescript">TypeScript</option>
+                    <option value="html">HTML</option>
+                    <option value="css">CSS</option>
+                    <option value="cpp">C++</option>
+                    <option value="java">Java</option>
+                    <option value="go">Go</option>
+                    <option value="rust">Rust</option>
+                </select>
+            </div>
+
+            <!-- Theme Select -->
+            <div class="flex items-center gap-2">
+                <label for="theme-select" class="text-xs text-slate-400 font-medium">Theme:</label>
+                <select id="theme-select" class="bg-slate-900 border border-slate-700/80 text-slate-200 text-xs rounded-lg px-3 py-1.5 focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    <option value="vs-dark">Dark Theme</option>
+                    <option value="vs-light">Light Theme</option>
+                </select>
+            </div>
+
+            <!-- Auth Section -->
+            <div class="border-l border-slate-800 h-6 mx-2"></div>
+            <div id="auth-section" class="flex items-center gap-3">
+                <button id="btn-login-modal" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition-colors border border-slate-750">
+                    <i class="fas fa-user-circle mr-1.5 text-indigo-400"></i>Login / Register
+                </button>
+                <div id="user-profile-menu" class="hidden flex items-center gap-3">
+                    <span id="user-email-display" class="text-xs text-slate-300 font-semibold max-w-[150px] truncate">user@example.com</span>
+                    <button id="btn-key-settings" class="px-2.5 py-1.5 bg-indigo-600/10 hover:bg-indigo-600/20 text-indigo-400 text-xs font-semibold rounded-lg transition-all border border-indigo-500/20 flex items-center gap-1.5" title="Manage API Keys">
+                        <i class="fas fa-key"></i>
+                        <span>Keys</span>
+                    </button>
+                    <button id="btn-logout" class="px-2.5 py-1.5 bg-slate-800/80 hover:bg-rose-950/30 hover:text-rose-400 text-slate-400 text-xs font-semibold rounded-lg transition-all border border-slate-750 hover:border-rose-900/30">
+                        <i class="fas fa-sign-out-alt mr-1"></i>Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Panel -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-y-auto lg:overflow-hidden bg-slate-950 relative">
+        
+        <!-- Left Pane: Code Input Editor & Actions -->
+        <section class="w-full lg:w-1/2 flex flex-col border-b lg:border-b-0 lg:border-r border-slate-800/60 p-4 lg:p-6 overflow-hidden">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex gap-1.5 flex-wrap">
+                    <button id="tab-review-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-indigo-500 text-indigo-400 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-search-code mr-1.5"></i>Code Review
+                    </button>
+                    <button id="tab-rewrite-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-wand-magic-sparkles mr-1.5"></i>Rewrite
+                    </button>
+                    <button id="tab-dashboard-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-chart-pie mr-1.5"></i>Project Stats
+                    </button>
+                    <button id="tab-video-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-video mr-1.5"></i>Video Audit
+                    </button>
+                    <button id="tab-rag-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-database mr-1.5"></i>RAG Companion
+                    </button>
+                    <button id="tab-repo-btn" class="px-3 py-1.5 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 focus:outline-none transition-all duration-150">
+                        <i class="fas fa-sitemap mr-1.5"></i>Repo Map
+                    </button>
+                </div>
+                
+                <div class="flex items-center gap-2">
+                    <button id="btn-toggle-sidebar" class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-750 text-xs text-slate-300 transition-colors" title="Toggle File Tree">
+                        <i class="fas fa-folder-open text-indigo-400 mr-1.5"></i><span>Explorer</span>
+                    </button>
+                    
+                    <!-- File upload button wrapper -->
+                    <label class="cursor-pointer flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition-colors">
+                        <i class="fas fa-file-upload"></i>
+                        <span>Upload Code File</span>
+                        <input type="file" id="file-input" class="hidden" accept=".py,.js,.ts,.html,.css,.cpp,.java,.go,.rs,.txt">
+                    </label>
+                </div>
+            </div>
+
+            <!-- Code Input Editor Area -->
+            <div id="code-editor-container" class="flex-1 flex glass-card rounded-xl p-0 overflow-hidden border border-slate-800/80">
+                <!-- File Tree Explorer Sidebar (hidden by default) -->
+                <div id="file-explorer-sidebar" class="hidden w-64 border-r border-slate-800/80 bg-slate-950/40 flex flex-col overflow-hidden">
+                    <div class="px-4 py-3 border-b border-slate-800/60 flex items-center justify-between flex-shrink-0">
+                        <span class="text-xs font-bold text-slate-300 uppercase tracking-wider">Project Explorer</span>
+                        <button id="btn-close-explorer" class="text-slate-500 hover:text-slate-300 text-xs" title="Hide Explorer">
+                            <i class="fas fa-angles-left"></i>
+                        </button>
+                    </div>
+                    <div id="file-tree-container" class="flex-1 overflow-y-auto p-3 text-xs select-none">
+                        <!-- Dynamic file tree elements go here -->
+                    </div>
+                </div>
+                <div id="code-editor" class="flex-1 w-full h-full min-h-0"></div>
+            </div>
+
+            <!-- Dashboard Initial Panel (ZIP + GitHub Import) -->
+            <div id="dashboard-upload-container" class="hidden flex-1 flex flex-col lg:flex-row gap-6 items-stretch justify-center p-0 select-none">
+                <!-- ZIP Upload Card -->
+                <div id="dashboard-zip-card" class="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-900/10 hover:bg-indigo-500/5 rounded-2xl p-6 transition-all cursor-pointer text-center relative">
+                    <input type="file" id="zip-file-input" class="hidden" accept=".zip">
+                    <div class="flex flex-col items-center gap-4 text-center pointer-events-none">
+                        <div class="h-16 w-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center shadow-inner">
+                            <i class="fas fa-file-archive text-3xl"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-slate-200">Local Project ZIP</h4>
+                            <p class="text-xs text-slate-500 mt-2 max-w-xs leading-relaxed">Drag and drop your local project ZIP file here, or click to browse.</p>
+                            <p class="text-[10px] text-slate-600 mt-1">Maximum archive size: 100MB</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- GitHub Import Card -->
+                <div id="dashboard-github-card" class="flex-1 flex flex-col items-center justify-center border-2 border-solid border-slate-800 bg-slate-900/10 rounded-2xl p-6 transition-all">
+                    <div class="flex flex-col items-center gap-4 text-center w-full font-sans">
+                        <div class="h-16 w-16 rounded-full bg-cyan-500/10 text-cyan-400 flex items-center justify-center shadow-inner">
+                            <i class="fab fa-github text-3xl"></i>
+                        </div>
+                        <div class="w-full">
+                            <h4 class="text-sm font-bold text-slate-200">Import GitHub Repo</h4>
+                            <p class="text-xs text-slate-500 mt-2 max-w-xs leading-relaxed">Enter a public GitHub repository URL to download and audit it directly.</p>
+                            
+                            <!-- Input & Import Button -->
+                            <div class="mt-4 flex flex-col gap-3 w-full max-w-xs mx-auto">
+                                <input type="text" id="github-url-input" placeholder="https://github.com/user/repo" class="w-full bg-slate-950 border border-slate-800 text-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 placeholder-slate-700">
+                                <input type="text" id="github-branch-input" placeholder="branch (optional, e.g. main)" class="w-full bg-slate-950 border border-slate-800 text-slate-200 rounded-xl px-3.5 py-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500 placeholder-slate-700">
+                                <button id="btn-import-github" type="button" class="w-full py-2.5 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white text-xs font-semibold rounded-xl transition-all shadow-md flex items-center justify-center gap-1.5 shadow-cyan-600/10">
+                                    <i class="fas fa-cloud-arrow-down"></i>
+                                    <span>Import & Analyze</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Drag and Drop Upload Area -->
+            <div id="video-upload-container" class="hidden flex-1 flex flex-col items-center justify-center border-2 border-dashed border-slate-800 hover:border-indigo-500/50 bg-slate-900/10 hover:bg-slate-900/25 rounded-xl p-6 transition-all cursor-pointer text-center relative select-none">
+                <input type="file" id="video-file-input" class="hidden" accept=".mp4,.mov,.webm">
+                <div class="flex flex-col items-center gap-3 text-center pointer-events-none">
+                    <div class="h-16 w-16 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center shadow-inner mb-2">
+                        <i class="fas fa-file-video text-3xl"></i>
+                    </div>
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-200">Upload Screen Recording Video</h4>
+                        <p class="text-xs text-slate-500 mt-1.5 max-w-xs">Drag and drop your recording here (.mp4, .mov, .webm), or click to browse.</p>
+                        <p class="text-[10px] text-slate-600 mt-0.5">Maximum file size: 100MB</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RAG Search Companion Panel -->
+            <div id="rag-control-container" class="hidden flex-1 flex flex-col gap-4 overflow-hidden">
+                <!-- Index Control -->
+                <div class="glass-card rounded-xl p-4 border border-slate-800/80 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Workspace Indexing</h4>
+                            <p class="text-[10px] text-slate-500 mt-0.5">Prepare vectors for codebase semantics search</p>
+                        </div>
+                        <button id="btn-rag-index" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5">
+                            <i class="fas fa-sync-alt"></i>
+                            <span>Index Project</span>
+                        </button>
+                    </div>
+                    <div id="rag-index-status" class="text-xs text-slate-400 italic">Workspace not indexed. Click Index Project to scan source code.</div>
+                </div>
+
+                <!-- RAG Chat Form -->
+                <div class="flex-1 flex flex-col glass-card rounded-xl p-4 border border-slate-800/80 overflow-hidden">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Codebase Semantic Search</h4>
+                    <div class="flex gap-2 mb-3">
+                        <input type="text" id="rag-search-input" placeholder="Ask questions about variables, methods, architecture..." class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 placeholder-slate-600">
+                        <button id="btn-rag-search" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white text-xs font-semibold rounded-xl transition-all shadow-md flex items-center gap-1">
+                            <i class="fas fa-search"></i>
+                            <span>Search</span>
+                        </button>
+                    </div>
+                    <!-- Search Results Thread -->
+                    <div id="rag-search-thread" class="flex-1 overflow-y-auto pr-1 flex flex-col gap-3 text-xs">
+                        <div class="text-slate-500 italic text-center py-4">Submit a search query above to audit workspace contexts.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Repo Map Panel -->
+            <div id="repo-control-container" class="hidden flex-1 flex flex-col gap-4 overflow-hidden">
+                <!-- Index Control -->
+                <div class="glass-card rounded-xl p-4 border border-slate-800/80 flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Workspace Architecture</h4>
+                            <p class="text-[10px] text-slate-500 mt-0.5">Parse AST definitions and local import graph</p>
+                        </div>
+                        <button id="btn-repo-index" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-md">
+                            <i class="fas fa-sitemap"></i>
+                            <span>Index Architecture</span>
+                        </button>
+                    </div>
+                    <div id="repo-index-status" class="text-xs text-slate-400 italic">Workspace not indexed. Click Index Architecture to build dependency maps.</div>
+                </div>
+
+                <!-- Repo Q&A Search Form -->
+                <div class="glass-card rounded-xl p-4 border border-slate-800/80 flex flex-col">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Search Workspace Concepts</h4>
+                    <div class="flex gap-2">
+                        <input type="text" id="repo-search-input" placeholder="Search architecture, data flow, or relationships..." class="flex-1 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 placeholder-slate-600">
+                        <button id="btn-repo-search" class="px-4 py-2 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white text-xs font-semibold rounded-xl transition-all shadow-md flex items-center gap-1">
+                            <i class="fas fa-search"></i>
+                            <span>Search</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dependency Map Explorer -->
+                <div class="flex-1 flex flex-col glass-card rounded-xl p-4 border border-slate-800/80 overflow-hidden">
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Dependency Explorer</h4>
+                    
+                    <div class="flex flex-col gap-2 mb-3">
+                        <label for="repo-file-select" class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider">Select Module File:</label>
+                        <select id="repo-file-select" class="bg-slate-900 border border-slate-800 text-slate-200 text-xs rounded-xl px-3 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500 w-full">
+                            <option value="">-- No files indexed --</option>
+                        </select>
+                    </div>
+
+                    <!-- Selected file dependencies info -->
+                    <div id="repo-file-deps" class="flex-1 overflow-y-auto pr-1 flex flex-col gap-4 text-xs text-slate-300">
+                        <div class="text-slate-500 italic text-center py-4">Index the project and select a file to explore dependencies.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Controllers -->
+            <div class="mt-4">
+                <!-- Review Tab Actions -->
+                <div id="review-section" class="flex justify-end">
+                    <button id="btn-submit-review" class="px-6 py-3 bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-indigo-600/10 flex items-center gap-2 neon-glow-primary">
+                        <i class="fas fa-radar"></i>
+                        <span>Analyze & Review Code</span>
+                    </button>
+                </div>
+
+                <!-- Rewrite Tab Actions -->
+                <div id="rewrite-section" class="hidden flex flex-col gap-4">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="rewrite-instructions" class="text-xs font-semibold text-slate-400">Refactoring Instructions:</label>
+                        <input type="text" id="rewrite-instructions" placeholder="e.g. Optimize loops, convert variable names to camelCase, add docstring..." class="w-full bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 placeholder-slate-600">
+                    </div>
+                    <div class="flex justify-end">
+                        <button id="btn-submit-rewrite" class="px-6 py-3 bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-white text-sm font-semibold rounded-xl transition-all shadow-md shadow-cyan-600/10 flex items-center gap-2 neon-glow-accent">
+                            <i class="fas fa-magic"></i>
+                            <span>Refactor Code</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Right Pane: Review Results or Refactored Output -->
+        <section class="w-full lg:w-1/2 flex flex-col p-4 lg:p-6 overflow-hidden">
+            
+            <!-- Default Welcome Display -->
+            <div id="welcome-container" class="flex-1 flex flex-col items-center justify-center text-center opacity-70">
+                <i class="fas fa-laptop-code text-5xl text-slate-600 mb-4 animate-bounce"></i>
+                <h3 class="text-lg font-semibold text-slate-300">Ready to Analyze</h3>
+                <p class="text-sm text-slate-500 mt-1 max-w-sm">Provide source code on the left side to get a complete automated code health diagnostic or AI rewrite.</p>
+            </div>
+
+            <!-- Review Response Display -->
+            <div id="review-output-container" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800/80 flex-wrap gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-300">Review Diagnostics</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Automated analysis summary & issues checklist</p>
+                    </div>
+                    <!-- Export Report buttons -->
+                    <div class="flex items-center gap-1 bg-slate-950/40 p-1 rounded-lg border border-slate-800">
+                        <span class="text-[9px] text-slate-500 uppercase font-semibold px-1.5">Export:</span>
+                        <button id="btn-export-pdf" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition-colors flex items-center gap-1"><i class="fas fa-file-pdf text-rose-400"></i>PDF</button>
+                        <button id="btn-export-md" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition-colors flex items-center gap-1"><i class="fab fa-markdown text-blue-400"></i>MD</button>
+                        <button id="btn-export-html" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition-colors flex items-center gap-1"><i class="fas fa-file-code text-indigo-400"></i>HTML</button>
+                        <button id="btn-export-json" class="px-2 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-[10px] transition-colors flex items-center gap-1"><i class="fas fa-file-alt text-emerald-400"></i>JSON</button>
+                    </div>
+                    <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+                        <span class="text-xs text-slate-500">Quality Score:</span>
+                        <div id="review-score" class="text-lg font-bold text-emerald-400">85/100</div>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto pr-2 flex flex-col gap-6">
+                    <!-- Markdown Summary -->
+                    <div class="glass-card rounded-xl p-5 border border-slate-800/60">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Executive Summary</h4>
+                        <div id="review-summary" class="markdown-body text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+
+                    <!-- Issues List -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Identified Improvements</h4>
+                        <div id="review-issues-list" class="flex flex-col gap-3">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rewrite Response Display -->
+            <div id="rewrite-output-container" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800/80">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-300">Refactored Result</h3>
+                        <p class="text-xs text-slate-500 mt-0.5 font-medium">Below is the rewritten output snippet</p>
+                    </div>
+                    <button id="btn-copy-rewrite" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-300 transition-colors flex items-center gap-1.5">
+                        <i class="fas fa-copy"></i>
+                        <span>Copy Code</span>
+                    </button>
+                </div>
+
+                <div class="flex-1 overflow-y-auto pr-2 flex flex-col gap-6">
+                    <!-- Markdown Explanation -->
+                    <div class="glass-card rounded-xl p-5 border border-slate-800/60">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Change Log & Explanation</h4>
+                        <div id="rewrite-explanation" class="markdown-body text-sm text-slate-300 leading-relaxed"></div>
+                    </div>
+
+                    <!-- Rewritten Code Block (Diff comparison) -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Code Comparison (Original vs Refactored)</h4>
+                        <div id="diff-output-container" class="rounded-xl border border-slate-800 overflow-hidden bg-slate-900/10">
+                            <!-- diff2html draws here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Dashboard Results Display -->
+            <div id="dashboard-output-container" class="hidden flex-1 flex flex-col overflow-hidden">
+                <!-- Scores Row -->
+                <div class="grid grid-cols-4 gap-4 mb-6">
+                    <!-- Score Card 1: Project Score -->
+                    <div class="glass-card rounded-xl p-4 border border-slate-800/60 flex flex-col items-center justify-center text-center">
+                        <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">Project Score</span>
+                        <div id="score-project" class="text-xl font-bold text-indigo-400">--</div>
+                    </div>
+                    <!-- Score Card 2: Security -->
+                    <div class="glass-card rounded-xl p-4 border border-slate-800/60 flex flex-col items-center justify-center text-center">
+                        <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">Security Score</span>
+                        <div id="score-security" class="text-xl font-bold text-rose-400">--</div>
+                    </div>
+                    <!-- Score Card 3: Performance -->
+                    <div class="glass-card rounded-xl p-4 border border-slate-800/60 flex flex-col items-center justify-center text-center">
+                        <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">Performance</span>
+                        <div id="score-performance" class="text-xl font-bold text-amber-400">--</div>
+                    </div>
+                    <!-- Score Card 4: Maintainability -->
+                    <div class="glass-card rounded-xl p-4 border border-slate-800/60 flex flex-col items-center justify-center text-center">
+                        <span class="text-[10px] text-slate-500 font-semibold uppercase tracking-wider mb-1">Maintainability</span>
+                        <div id="score-maintainability" class="text-xl font-bold text-emerald-400">--</div>
+                    </div>
+                </div>
+
+                <!-- Charts Section -->
+                <div class="flex-1 overflow-y-auto pr-2 flex flex-col gap-6">
+                    <div class="grid grid-cols-2 gap-4">
+                        <!-- Chart Card 1: Severity Distribution -->
+                        <div class="glass-card rounded-xl p-5 border border-slate-800/60 flex flex-col">
+                            <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Severity Distribution</h4>
+                            <div class="flex-1 relative flex items-center justify-center" style="height: 180px;">
+                                <canvas id="chart-severity"></canvas>
+                            </div>
+                        </div>
+
+                        <!-- Chart Card 2: Language Distribution -->
+                        <div class="glass-card rounded-xl p-5 border border-slate-800/60 flex flex-col">
+                            <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Language Distribution</h4>
+                            <div class="flex-1 relative flex items-center justify-center" style="height: 180px;">
+                                <canvas id="chart-languages"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- File Statistics Card -->
+                    <div class="glass-card rounded-xl p-5 border border-slate-800/60">
+                        <h4 class="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-3">Project Statistics</h4>
+                        <div class="grid grid-cols-3 gap-4 text-center">
+                            <div class="p-3 bg-slate-900/40 rounded-lg border border-slate-850">
+                                <div class="text-[10px] text-slate-500 mb-0.5">Total Files</div>
+                                <div id="stat-files" class="text-base font-bold text-slate-200">--</div>
+                            </div>
+                            <div class="p-3 bg-slate-900/40 rounded-lg border border-slate-850">
+                                <div class="text-[10px] text-slate-500 mb-0.5">Total Lines of Code</div>
+                                <div id="stat-lines" class="text-base font-bold text-slate-200">--</div>
+                            </div>
+                            <div class="p-3 bg-slate-900/40 rounded-lg border border-slate-850">
+                                <div class="text-[10px] text-slate-500 mb-0.5">Static Audit</div>
+                                <div id="stat-linters" class="text-base font-bold text-slate-200">5 Active Linters</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Video Review Output Display -->
+            <div id="video-output-container" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800/80">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-300">Screen Recording Visual Audit</h3>
+                        <p class="text-xs text-slate-500 mt-0.5 font-medium">Analyzed frames for design, layout and errors</p>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto pr-2 flex flex-col gap-6">
+                    <!-- UI Problems -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-palette text-indigo-400"></i>UI Problems
+                        </h4>
+                        <div id="video-ui-list" class="flex flex-col gap-2"></div>
+                    </div>
+
+                    <!-- UX Problems -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-user-clock text-amber-400"></i>UX Problems
+                        </h4>
+                        <div id="video-ux-list" class="flex flex-col gap-2"></div>
+                    </div>
+
+                    <!-- Performance Issues -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-gauge-high text-rose-400"></i>Performance Issues
+                        </h4>
+                        <div id="video-perf-list" class="flex flex-col gap-2"></div>
+                    </div>
+
+                    <!-- Accessibility Issues -->
+                    <div class="flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-universal-access text-blue-400"></i>Accessibility Issues
+                        </h4>
+                        <div id="video-access-list" class="flex flex-col gap-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Repo Map Query Output Display -->
+            <div id="repo-output-container" class="hidden flex-1 flex flex-col overflow-hidden">
+                <div class="flex items-center justify-between mb-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800/80 flex-wrap gap-3">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-300">Workspace Architecture Analysis</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">Synthesized codebase map and matching subgraphs</p>
+                    </div>
+                    <div class="flex items-center gap-2 bg-slate-950 px-3 py-1.5 rounded-lg border border-slate-800">
+                        <span class="text-xs text-slate-500">Query Status:</span>
+                        <div class="text-xs font-bold text-indigo-400">Context Retrieved</div>
+                    </div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto pr-2 flex flex-col gap-6">
+                    <!-- Synthesized LLM Architecture Explanation -->
+                    <div class="glass-card rounded-xl p-5 border border-slate-800/60">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                            <i class="fas fa-brain text-indigo-400"></i>AI Architectural Explanation
+                        </h4>
+                        <div id="repo-explanation" class="markdown-body text-sm text-slate-300 leading-relaxed font-sans"></div>
+                    </div>
+
+                    <!-- Checklist / Map of Retrieved Modules with dependencies -->
+                    <div class="glass-card rounded-xl p-5 border border-slate-800/60 flex flex-col gap-3">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fas fa-sitemap text-indigo-400"></i>Retrieved Dependency Subgraph
+                        </h4>
+                        <p class="text-[10px] text-slate-500 font-medium">Retrieval matching top files and neighbor connections expanded (Max 8 nodes)</p>
+                        <div id="repo-subgraph-viewer" class="flex flex-col gap-3">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Global Loading Overlay -->
+    <div id="loading-overlay" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 items-center justify-center flex-col gap-4">
+        <div class="relative">
+            <!-- Spinner -->
+            <div class="h-16 w-16 rounded-full border-4 border-slate-800 border-t-indigo-500 animate-spin"></div>
+            <!-- Core Glow -->
+            <div class="absolute inset-0 h-16 w-16 rounded-full bg-indigo-500/10 blur-xl"></div>
+        </div>
+        <div class="flex flex-col items-center">
+            <p id="loading-text" class="text-slate-200 font-semibold text-sm">Processing code...</p>
+            <p class="text-slate-500 text-xs mt-1 font-medium">Setting up environment models</p>
+        </div>
+    </div>
+
+    <!-- Floating Chat Toggle Button -->
+    <button id="chat-toggle-btn" class="fixed bottom-6 right-6 h-14 w-14 rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white flex items-center justify-center shadow-lg shadow-indigo-500/25 z-40 transition-all duration-200 focus:outline-none">
+        <i class="fas fa-comments text-xl"></i>
+    </button>
+
+    <!-- Floating Chat Drawer -->
+    <div id="chat-drawer" class="hidden fixed bottom-24 right-6 w-96 h-[500px] glass-panel rounded-2xl border border-slate-800 shadow-2xl flex flex-col z-40 overflow-hidden">
+        <!-- Chat Header -->
+        <div class="px-4 py-3 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <div class="h-6 w-6 rounded-md bg-indigo-500 flex items-center justify-center">
+                    <i class="fas fa-robot text-xs text-white"></i>
+                </div>
+                <span class="text-xs font-bold text-slate-200">AI Code Companion</span>
+            </div>
+            <button id="chat-close-btn" class="text-slate-500 hover:text-slate-300 transition-colors">
+                <i class="fas fa-times text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Chat Message Thread -->
+        <div id="chat-messages-thread" class="flex-1 overflow-y-auto p-4 flex flex-col gap-3">
+            <!-- Initial Greeting -->
+            <div class="flex gap-2.5 max-w-[85%]">
+                <div class="h-7 w-7 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center flex-shrink-0">
+                    <i class="fas fa-robot text-xs"></i>
+                </div>
+                <div class="p-3 rounded-2xl bg-slate-900/60 text-xs text-slate-300 leading-relaxed">
+                    Hello! I'm your AI Code Companion. Ask me questions about your uploaded code, review diagnostics, or refactored rewrites!
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="chat-form" class="p-3 bg-slate-900/60 border-t border-slate-800 flex gap-2 items-center">
+            <input type="text" id="chat-input" placeholder="Ask a question..." class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-1 focus:ring-indigo-500" autocomplete="off">
+            <button type="submit" class="h-8 w-8 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center transition-colors">
+                <i class="fas fa-paper-plane text-xs"></i>
+            </button>
+        </form>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="auth-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 items-center justify-center">
+        <div class="glass-panel w-full max-w-md border border-slate-800 rounded-2xl shadow-2xl p-6 relative overflow-hidden">
+            <!-- Close button -->
+            <button id="auth-modal-close" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <!-- Login View -->
+            <div id="auth-view-login" class="flex flex-col gap-4">
+                <div class="text-center mb-2">
+                    <h3 class="text-lg font-bold text-slate-100">Welcome Back</h3>
+                    <p class="text-xs text-slate-400 mt-1">Log in to manage custom keys and workspace files</p>
+                </div>
+                <form id="form-login" class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="login-email" class="text-xs font-semibold text-slate-400">Email Address</label>
+                        <input type="email" id="login-email" required placeholder="name@domain.com" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between">
+                            <label for="login-password" class="text-xs font-semibold text-slate-400">Password</label>
+                            <button type="button" id="btn-goto-forgot" class="text-xs text-indigo-400 hover:text-indigo-300">Forgot Password?</button>
+                        </div>
+                        <input type="password" id="login-password" required placeholder="••••••••" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="mt-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-lg">
+                        Sign In
+                    </button>
+                </form>
+                <div class="text-center mt-2">
+                    <span class="text-xs text-slate-400">Don't have an account? </span>
+                    <button id="btn-goto-register" class="text-xs text-indigo-400 font-semibold hover:text-indigo-300">Register</button>
+                </div>
+            </div>
+
+            <!-- Register View -->
+            <div id="auth-view-register" class="hidden flex flex-col gap-4">
+                <div class="text-center mb-2">
+                    <h3 class="text-lg font-bold text-slate-100">Create Account</h3>
+                    <p class="text-xs text-slate-400 mt-1">Unlock custom keys, reports, and workspace file editing</p>
+                </div>
+                <form id="form-register" class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="register-email" class="text-xs font-semibold text-slate-400">Email Address</label>
+                        <input type="email" id="register-email" required placeholder="name@domain.com" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label for="register-password" class="text-xs font-semibold text-slate-400">Password (Min 6 characters)</label>
+                        <input type="password" id="register-password" required minlength="6" placeholder="••••••••" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="mt-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-lg">
+                        Create Account
+                    </button>
+                </form>
+                <div class="text-center mt-2">
+                    <span class="text-xs text-slate-400">Already have an account? </span>
+                    <button id="btn-goto-login" class="text-xs text-indigo-400 font-semibold hover:text-indigo-300">Sign In</button>
+                </div>
+            </div>
+
+            <!-- Forgot Password View -->
+            <div id="auth-view-forgot" class="hidden flex flex-col gap-4">
+                <div class="text-center mb-2">
+                    <h3 class="text-lg font-bold text-slate-100">Reset Password</h3>
+                    <p class="text-xs text-slate-400 mt-1">Enter your email to receive a password reset link in the server logs</p>
+                </div>
+                <form id="form-forgot" class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="forgot-email" class="text-xs font-semibold text-slate-400">Email Address</label>
+                        <input type="email" id="forgot-email" required placeholder="name@domain.com" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="mt-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-lg">
+                        Send Reset Link
+                    </button>
+                </form>
+                <div class="flex items-center justify-between mt-2">
+                    <button id="btn-forgot-to-login" class="text-xs text-slate-400 hover:text-slate-300 flex items-center gap-1">
+                        <i class="fas fa-arrow-left"></i> Back to Login
+                    </button>
+                    <button id="btn-goto-reset" class="text-xs text-indigo-400 font-semibold hover:text-indigo-300">
+                        Have a token? Reset password
+                    </button>
+                </div>
+            </div>
+
+            <!-- Reset Password View -->
+            <div id="auth-view-reset" class="hidden flex flex-col gap-4">
+                <div class="text-center mb-2">
+                    <h3 class="text-lg font-bold text-slate-100">Set New Password</h3>
+                    <p class="text-xs text-slate-400 mt-1">Paste the reset token from the logs and enter your new password</p>
+                </div>
+                <form id="form-reset" class="flex flex-col gap-3">
+                    <div class="flex flex-col gap-1.5">
+                        <label for="reset-token" class="text-xs font-semibold text-slate-400">Reset Token</label>
+                        <input type="text" id="reset-token" required placeholder="Paste token here..." class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <div class="flex flex-col gap-1.5">
+                        <label for="reset-new-password" class="text-xs font-semibold text-slate-400">New Password (Min 6 characters)</label>
+                        <input type="password" id="reset-new-password" required minlength="6" placeholder="••••••••" class="bg-slate-900 border border-slate-800 text-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                    </div>
+                    <button type="submit" class="mt-2 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold rounded-xl transition-colors shadow-lg">
+                        Update Password
+                    </button>
+                </form>
+                <div class="text-center mt-2">
+                    <button id="btn-reset-to-login" class="text-xs text-slate-400 hover:text-slate-300 flex items-center gap-1 mx-auto">
+                        <i class="fas fa-arrow-left"></i> Back to Login
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Message Info Box for Emails -->
+            <div id="auth-info-box" class="hidden mt-4 p-3 bg-indigo-950/40 border border-indigo-500/20 rounded-xl text-xs text-slate-300 flex items-start gap-2">
+                <i class="fas fa-info-circle text-indigo-400 mt-0.5 flex-shrink-0"></i>
+                <div id="auth-info-text"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Key Settings Modal -->
+    <div id="key-modal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 items-center justify-center">
+        <div class="glass-panel w-full max-w-md border border-slate-800 rounded-2xl shadow-2xl p-6 relative overflow-hidden">
+            <!-- Close button -->
+            <button id="key-modal-close" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 transition-colors">
+                <i class="fas fa-times text-lg"></i>
+            </button>
+
+            <div class="mb-4">
+                <h3 class="text-lg font-bold text-slate-100 flex items-center gap-2">
+                    <i class="fas fa-key text-indigo-400"></i> API Key Settings
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">Configure your own API keys. Keys are validated and encrypted on the database.</p>
+            </div>
+
+            <div class="flex flex-col gap-4">
+                <!-- Gemini Provider Key Row -->
+                <div class="p-4 rounded-xl bg-slate-900/40 border border-slate-850 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-200">Gemini API Key</span>
+                        <span id="gemini-key-status" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">Not Set</span>
+                    </div>
+                    <div id="gemini-key-input-group" class="flex gap-2 mt-1">
+                        <input type="password" id="gemini-key-input" placeholder="Enter Gemini Key..." class="flex-1 bg-slate-950 border border-slate-800 text-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                        <button id="btn-save-gemini-key" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-colors">Save</button>
+                    </div>
+                    <div id="gemini-key-display-group" class="hidden flex items-center justify-between bg-slate-950/40 p-2 rounded-lg border border-slate-900">
+                        <span id="gemini-key-masked" class="text-xs text-indigo-300 font-mono">AIzaSy...xxxx</span>
+                        <button id="btn-delete-gemini-key" class="text-xs text-rose-450 hover:text-rose-400 px-2 py-1"><i class="fas fa-trash-alt"></i> Delete</button>
+                    </div>
+                </div>
+
+                <!-- Groq Provider Key Row -->
+                <div class="p-4 rounded-xl bg-slate-900/40 border border-slate-850 flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-bold text-slate-200">Groq API Key</span>
+                        <span id="groq-key-status" class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-rose-500/10 text-rose-400 border border-rose-500/20">Not Set</span>
+                    </div>
+                    <div id="groq-key-input-group" class="flex gap-2 mt-1">
+                        <input type="password" id="groq-key-input" placeholder="Enter Groq Key..." class="flex-1 bg-slate-950 border border-slate-800 text-slate-200 rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                        <button id="btn-save-groq-key" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-colors">Save</button>
+                    </div>
+                    <div id="groq-key-display-group" class="hidden flex items-center justify-between bg-slate-950/40 p-2 rounded-lg border border-slate-900">
+                        <span id="groq-key-masked" class="text-xs text-indigo-300 font-mono">gsk_...xxxx</span>
+                        <button id="btn-delete-groq-key" class="text-xs text-rose-450 hover:text-rose-400 px-2 py-1"><i class="fas fa-trash-alt"></i> Delete</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Monaco Editor Loader -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/monaco-editor/0.45.0/min/vs/loader.min.js"></script>
+    <!-- Application Controller -->
+    <script src="/js/app.js"></script>
+</body>
+</html>

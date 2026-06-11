@@ -1,0 +1,272 @@
+/* Custom styles for AI Code Review & Rewrite Agent */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+body {
+    font-family: 'Inter', sans-serif;
+}
+
+code, pre {
+    font-family: 'JetBrains Mono', monospace;
+}
+
+/* Custom Sleek Scrollbar */
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: rgba(15, 23, 42, 0.1);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.3);
+    border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: rgba(148, 163, 184, 0.5);
+}
+
+/* Glassmorphism Styles */
+.glass-panel {
+    background: rgba(30, 41, 59, 0.7);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.glass-card {
+    background: rgba(15, 23, 42, 0.5);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* Interactive Elements & Glows */
+.neon-glow-primary:hover {
+    box-shadow: 0 0 15px rgba(99, 102, 241, 0.4);
+}
+
+.neon-glow-accent:hover {
+    box-shadow: 0 0 15px rgba(6, 182, 212, 0.4);
+}
+
+/* Pulse Animation for Loading States */
+@keyframes soft-pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.7; transform: scale(0.995); }
+}
+
+.animate-soft-pulse {
+    animation: soft-pulse 2s infinite ease-in-out;
+}
+
+/* Markdown Rendering styling updates */
+.markdown-body h1, .markdown-body h2, .markdown-body h3 {
+    font-weight: 600;
+    color: #f8fafc;
+    margin-top: 1rem;
+    margin-bottom: 0.5rem;
+}
+.markdown-body h1 { font-size: 1.5rem; }
+.markdown-body h2 { font-size: 1.25rem; }
+.markdown-body h3 { font-size: 1.1rem; }
+
+.markdown-body p {
+    color: #cbd5e1;
+    line-height: 1.6;
+    margin-bottom: 0.75rem;
+}
+
+.markdown-body ul, .markdown-body ol {
+    margin-left: 1.5rem;
+    margin-bottom: 0.75rem;
+    color: #cbd5e1;
+}
+
+.markdown-body ul {
+    list-style-type: disc;
+}
+
+.markdown-body li {
+    margin-bottom: 0.25rem;
+}
+
+/* diff2html Dark Mode Overrides */
+.d2h-file-wrapper {
+    background-color: rgba(15, 23, 42, 0.4) !important;
+    border: 1px solid rgba(255, 255, 255, 0.05) !important;
+    border-radius: 0.75rem !important;
+    margin-bottom: 0px !important;
+}
+
+.d2h-file-header {
+    background-color: rgba(30, 41, 59, 0.7) !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05) !important;
+    color: #f8fafc !important;
+    padding: 10px 16px !important;
+}
+
+.d2h-file-title {
+    font-weight: 600 !important;
+    font-size: 0.85rem !important;
+}
+
+.d2h-file-name-wrapper {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.d2h-code-side-line {
+    padding: 2px 8px !important;
+}
+
+.d2h-code-line-ctn {
+    color: #e2e8f0 !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.75rem !important;
+    line-height: 1.6 !important;
+    background: transparent !important;
+}
+
+.d2h-code-linenumber {
+    background-color: rgba(15, 23, 42, 0.5) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.05) !important;
+    color: #64748b !important;
+    font-family: 'JetBrains Mono', monospace !important;
+    font-size: 0.7rem !important;
+    width: 45px !important;
+}
+
+/* Added Lines (Green) */
+.d2h-ins {
+    background-color: rgba(16, 185, 129, 0.12) !important;
+    color: #34d399 !important;
+}
+.d2h-ins .d2h-code-linenumber {
+    background-color: rgba(16, 185, 129, 0.2) !important;
+    color: #34d399 !important;
+}
+
+/* Deleted Lines (Red) */
+.d2h-del {
+    background-color: rgba(239, 68, 68, 0.12) !important;
+    color: #f87171 !important;
+}
+.d2h-del .d2h-code-linenumber {
+    background-color: rgba(239, 68, 68, 0.2) !important;
+    color: #f87171 !important;
+}
+
+/* Context/Unchanged Lines */
+.d2h-cntx {
+    background-color: transparent !important;
+}
+
+.d2h-emptyplaceholder {
+    background-color: rgba(15, 23, 42, 0.2) !important;
+    border-color: rgba(255, 255, 255, 0.03) !important;
+}
+
+.d2h-emptyplaceholder .d2h-code-linenumber {
+    background-color: rgba(15, 23, 42, 0.3) !important;
+}
+
+/* Hide files changed summary info if present */
+.d2h-tag {
+    background-color: #312e81 !important;
+    border: 1px solid #4338ca !important;
+    color: #e0e7ff !important;
+    font-size: 0.65rem !important;
+    padding: 1px 4px !important;
+}
+
+/* Drag & Drop Upload states */
+#dashboard-upload-container.dragover {
+    border-color: #6366f1 !important;
+    background-color: rgba(99, 102, 241, 0.08) !important;
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.15) !important;
+}
+
+/* Chat Drawer custom bubbles styling */
+.chat-user-bubble {
+    background: linear-gradient(135deg, #4f46e5, #4338ca) !important;
+    border-radius: 1rem 1rem 0.25rem 1rem !important;
+    color: #ffffff !important;
+}
+
+.chat-assistant-bubble {
+    background-color: rgba(15, 23, 42, 0.7) !important;
+    border: 1px solid rgba(255, 255, 255, 0.05) !important;
+    border-radius: 1rem 1rem 1rem 0.25rem !important;
+    color: #cbd5e1 !important;
+}
+
+#chat-messages-thread::-webkit-scrollbar {
+    width: 4px;
+}
+
+/* File Tree Explorer Styling */
+.tree-node {
+    display: flex;
+    flex-direction: column;
+}
+
+.tree-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 8px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    color: #94a3b8;
+}
+
+.tree-item:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+    color: #e2e8f0;
+}
+
+.tree-item.active {
+    background-color: rgba(99, 102, 241, 0.15);
+    border: 1px solid rgba(99, 102, 241, 0.3);
+    color: #a5b4fc;
+}
+
+.tree-item-icon {
+    font-size: 0.9rem;
+    width: 14px;
+    text-align: center;
+    flex-shrink: 0;
+}
+
+.tree-item-caret {
+    font-size: 0.7rem;
+    width: 10px;
+    transition: transform 0.2s ease;
+    color: #64748b;
+}
+
+.tree-item-caret.open {
+    transform: rotate(90deg);
+}
+
+.tree-children {
+    display: flex;
+    flex-direction: column;
+    padding-left: 14px;
+    border-left: 1px solid rgba(255, 255, 255, 0.05);
+    margin-left: 10px;
+}
+
+.tree-children.hidden {
+    display: none;
+}
+
+
+
+
